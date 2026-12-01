@@ -64,5 +64,13 @@ version.xml 속성 철자 · 깨진 패키지 탐지 · CLI.
 - 날짜 해석·값 검증은 하지 않습니다. 넘겨준 문자열을 그대로 적습니다.
 - 한 구역·한 표만 만듭니다. 이미지·각주·머리말/꼬리말은 없습니다.
 
+## 문서
+- [`docs/API.md`](docs/API.md) — 입력 규격·Python API·CLI
+- [`docs/COMPARISON.md`](docs/COMPARISON.md) — 기존 오픈소스 HWP/HWPX 도구와 비교(겹치는 부분 포함)
+- [`docs/ROADMAP.md`](docs/ROADMAP.md) — 로드맵 **제안**(구현되지 않음)
+- [`docs/RELEASING.md`](docs/RELEASING.md) — PyPI Trusted Publishing 배포·재현 가능한 빌드
+
+PyPI 배포는 준비 중입니다. 업로드가 끝나기 전까지는 위의 `git+https` 설치를 쓰세요.
+
 ## 라이선스
 Apache License 2.0 (`LICENSE`). 제3자 코드를 포함하지 않습니다(`NOTICE` 참고).
