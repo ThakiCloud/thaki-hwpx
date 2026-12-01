@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "thaki-hwpx"
+version = "0.1.0"
+description = "Deterministic structured-fields to HWPX (OWPML) document engine. Hancom Office compatibility is NOT verified."
+readme = "README.md"
+license = {text = "Apache-2.0"}
+authors = [{name = "ThakiCloud"}]
+requires-python = ">=3.10"
+dependencies = []
+keywords = ["hwpx", "owpml", "hwp", "document", "korean"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Natural Language :: Korean",
+    "Topic :: Text Processing :: Markup :: XML",
+]
+
+[project.urls]
+Repository = "https://github.com/ThakiCloud/thaki-hwpx"
+
+[tool.setuptools]
+packages = ["thaki_hwpx"]

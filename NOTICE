@@ -1,0 +1,14 @@
+thaki-hwpx
+Copyright 2026 ThakiCloud
+
+이 패키지의 코드는 ThakiCloud 가 직접 작성했으며 제3자 소스 코드를 포함하지 않는다. 실행 의존성은 Python 표준 라이브러리뿐이다.
+
+참고한 공개 자료(코드 미포함, 형식 이해용):
+- OWPML(개방형 워드프로세서 마크업 언어, KS X 6101) — 한글과컴퓨터가 공개한 HWPX 문서 형식
+- hancom-io/hwpx-owpml-model (https://github.com/hancom-io/hwpx-owpml-model)
+- airmang/python-hwpx (Apache-2.0, https://github.com/airmang/python-hwpx)
+- chrisryugj/kordoc (https://github.com/chrisryugj/kordoc)
+
+"한글", "한컴오피스", "HWP", "HWPX" 는 한글과컴퓨터의 상표다. 이 패키지는 한글과컴퓨터와 관계가 없으며 한컴오피스 호환을 보증하지 않는다.
+header.xml 은 글꼴 이름 "함초롬바탕" 을 참조만 하며 글꼴 파일을 포함하거나 배포하지 않는다.
+테스트·예제의 인물·학교·문서 번호는 모두 가상이다. 외부 데이터(AI 허브 포함)를 포함하지 않는다.
