@@ -22,7 +22,7 @@ PyPI 계정으로 로그인 → Account settings → Publishing → "Add a new p
 
 ## 3. 배포
 - **0.1.0** (워크플로가 태그 뒤에 추가됨): Actions → release → Run workflow → `tag` = `v0.1.0`.
-  main 의 워크플로가 `v0.1.0` 태그의 소스를 빌드합니다.
+  main 의 워크플로가 `v0.1.0` 태그의 소스를 빌드합니다. `dry_run` 을 켜면 업로드 없이 빌드·검사만 합니다.
 - **다음 버전부터**: `pyproject.toml` 과 `thaki_hwpx/__init__.py` 의 버전을 올려 main 에 커밋 → `vX.Y.Z` 태그 → GitHub Release 게시.
   태그·`pyproject.toml`·`__version__` 이 다르면 빌드 단계에서 멈춥니다.
 
