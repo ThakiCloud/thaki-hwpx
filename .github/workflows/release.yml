@@ -1,0 +1,188 @@
+# PyPI 배포 — Trusted Publishing(OIDC). API 토큰을 쓰지 않는다.
+#
+# 트리거
+#   - GitHub Release 게시(release: published): 그 릴리스의 태그를 빌드·배포한다.
+#     단, 이 파일이 들어 있지 않은 태그(v0.1.0)에서는 GitHub 가 워크플로를 찾지 못해 실행되지 않는다.
+#   - 수동(workflow_dispatch, 입력 tag): main 의 이 워크플로로 지정 태그의 소스를 빌드·배포한다. v0.1.0 은 이 경로로 올린다.
+#
+# 사전 조건(사람이 한 번): PyPI 에 Pending Publisher 등록
+#   Project name thaki-hwpx · Owner ThakiCloud · Repository thaki-hwpx · Workflow release.yml · Environment pypi
+#
+# 단계: build(태그 검사 → 테스트 → 재현 빌드 2회 해시 비교 → twine check --strict)
+#       → publish(environment pypi, id-token: write) → verify(새 venv 에서 PyPI 로 설치 → 예제 실행 → 해시 대조)
+name: release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "배포할 태그 (예: v0.1.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+env:
+  PYTHON_VERSION: "3.12.8"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+      tag: ${{ steps.meta.outputs.tag }}
+    steps:
+      - name: Checkout CI tools (workflow commit)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: ci
+          persist-credentials: false
+
+      - name: Resolve tag
+        id: tag
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::tag must look like vX.Y.Z, got '$TAG'"; exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout release source (tag)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ steps.tag.outputs.tag }}
+          path: src
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install pinned build tools
+        run: python -m pip install -c ci/tools/build-constraints.txt setuptools build packaging pyproject_hooks twine
+
+      - name: Check tag matches package version
+        id: meta
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          VERSION=$(python -c "import tomllib;print(tomllib.load(open('src/pyproject.toml','rb'))['project']['version'])")
+          INIT=$(python -c "import re;print(re.search(r'__version__ = \"([^\"]+)\"', open('src/thaki_hwpx/__init__.py',encoding='utf-8').read()).group(1))")
+          if [ "v$VERSION" != "$TAG" ] || [ "$VERSION" != "$INIT" ]; then
+            echo "::error::version mismatch: tag=$TAG pyproject=$VERSION __init__=$INIT"; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests
+        working-directory: src
+        run: python -I -m unittest discover -s tests -v
+
+      - name: Reproducible build x2 and compare
+        run: |
+          HWPX_SRC=src ci/tools/build_reproducible.sh "$PWD/out1"
+          HWPX_SRC=src ci/tools/build_reproducible.sh "$PWD/out2"
+          (cd out1 && sha256sum -- * | sort) > sums1.txt
+          (cd out2 && sha256sum -- * | sort) > sums2.txt
+          cat sums1.txt
+          if ! diff -u sums1.txt sums2.txt; then
+            echo "::error::two builds of the same tag differ"; exit 1
+          fi
+          cp sums1.txt out1/SHA256SUMS.txt
+
+      - name: twine check --strict
+        run: python -m twine check --strict out1/*.whl out1/*.tar.gz
+
+      - name: Upload dist
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: out1/
+          if-no-files-found: error
+          retention-days: 30
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment:
+      name: pypi
+      url: https://pypi.org/project/thaki-hwpx/${{ needs.build.outputs.version }}/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download dist
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+
+      - name: Keep only distributions
+        run: rm -f dist/SHA256SUMS.txt && ls -l dist/
+
+      - name: Publish to PyPI (Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  verify:
+    needs: [build, publish]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout release source (examples only)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ needs.build.outputs.tag }}
+          path: src
+          persist-credentials: false
+
+      - name: Download dist (for hash comparison)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: built/
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Anonymous install from PyPI in a fresh venv
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          python -m venv /tmp/v
+          for i in $(seq 1 20); do
+            if /tmp/v/bin/pip install --no-cache-dir --index-url https://pypi.org/simple "thaki-hwpx==$VERSION"; then break; fi
+            echo "not on the index yet ($i/20)"; sleep 30
+          done
+          /tmp/v/bin/pip show thaki-hwpx
+
+      - name: Downloaded files equal the built files
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir pypi
+          /tmp/v/bin/pip download --no-cache-dir --no-deps --index-url https://pypi.org/simple --only-binary=:all: -d pypi "thaki-hwpx==$VERSION"
+          /tmp/v/bin/pip download --no-cache-dir --no-deps --index-url https://pypi.org/simple --no-binary=:all: -d pypi "thaki-hwpx==$VERSION"
+          (cd pypi && sha256sum -- * | sort) > pypi.txt
+          cat pypi.txt
+          diff -u built/SHA256SUMS.txt pypi.txt
+
+      - name: Run examples against the installed package
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          mkdir -p /tmp/run/examples && cp src/examples/* /tmp/run/examples/
+          cd /tmp/run
+          /tmp/v/bin/python -I -c "import thaki_hwpx as T, sys; assert T.__version__ == sys.argv[1], T.__version__; assert 'site-packages' in T.__file__, T.__file__; print(T.__file__)" "$VERSION"
+          /tmp/v/bin/python -I examples/build_example.py out/
+          /tmp/v/bin/python -I examples/model_output_to_hwpx.py --offline out/
+          /tmp/v/bin/python -I -m thaki_hwpx build examples/gajeong_tongsin.json out/cli.hwpx
+          /tmp/v/bin/python -I -m thaki_hwpx check out/cli.hwpx
